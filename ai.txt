@@ -1,0 +1,313 @@
+# Experiment 1 (a): Breadth-First Search (BFS) using Queue
+
+from collections import deque
+
+G = {'A':[('C',5),('B',2)], 'B':[('D',2)], 'C':[('G',4)],
+     'D':[('G',1),('E',6)], 'E':[('G',2)], 'G':[]}
+
+def bfs(start, goal):
+    q = deque([(start, [start], 0)])
+    seen = set()
+    while q:
+        node, path, cost = q.popleft()       # FRONT (FIFO)
+        if node == goal:
+            return path, cost
+        if node in seen: continue
+        seen.add(node)
+        for nxt, w in G[node]:
+            q.append((nxt, path + [nxt], cost + w))
+
+print(bfs('A', 'G'))
+
+
+
+
+
+# Experiment 1 (b): Depth-First Search (DFS) using Stack
+
+G = {'A':[('C',5),('B',2)], 'B':[('D',2)], 'C':[('G',4)],
+     'D':[('G',1),('E',6)], 'E':[('G',2)], 'G':[]}
+
+def dfs(start, goal):
+    st = [(start, [start], 0)]
+    seen = set()
+    while st:
+        node, path, cost = st.pop()          # END (LIFO)
+        if node == goal:
+            return path, cost
+        if node in seen: continue
+        seen.add(node)
+        for nxt, w in G[node]:
+            st.append((nxt, path + [nxt], cost + w))
+
+print(dfs('A', 'G'))
+
+
+
+
+
+# Experiment 1 (c): Uniform-Cost Search (UCS) using Priority Queue
+
+import heapq
+
+G = {'A':[('C',5),('B',2)], 'B':[('D',2)], 'C':[('G',4)],
+     'D':[('G',1),('E',6)], 'E':[('G',2)], 'G':[]}
+
+def ucs(start, goal):
+    h = [(0, start, [start])]                # cost FIRST
+    seen = set()
+    while h:
+        cost, node, path = heapq.heappop(h)  # LOWEST cost
+        if node == goal:
+            return path, cost
+        if node in seen: continue
+        seen.add(node)
+        for nxt, w in G[node]:
+            heapq.heappush(h, (cost + w, nxt, path + [nxt]))
+
+print(ucs('A', 'G'))
+
+
+
+
+
+# Experiment 2 (a): Greedy Best-First Search, f(n) = h(n)
+
+import heapq
+
+G = {'A':[('C',5),('B',2)], 'B':[('D',2)], 'C':[('G',4)],
+     'D':[('G',1),('E',6)], 'E':[('G',2)], 'G':[]}
+H = {'A':4, 'B':3, 'C':1, 'D':1, 'E':2, 'G':0}
+
+def greedy(start, goal):
+    pq = [(H[start], start, [start], 0)]     # (h, node, path, cost)
+    seen = set()
+    while pq:
+        h, node, path, cost = heapq.heappop(pq)   # smallest h
+        if node == goal:
+            return path, cost
+        if node in seen: continue
+        seen.add(node)
+        for nxt, w in G[node]:
+            heapq.heappush(pq, (H[nxt], nxt, path + [nxt], cost + w))
+
+print(greedy('A', 'G'))
+
+
+
+
+
+# Experiment 2 (b): A* Search, f(n) = g(n) + h(n)
+
+import heapq
+
+G = {'A':[('C',5),('B',2)], 'B':[('D',2)], 'C':[('G',4)],
+     'D':[('G',1),('E',6)], 'E':[('G',2)], 'G':[]}
+H = {'A':4, 'B':3, 'C':1, 'D':1, 'E':2, 'G':0}
+
+def astar(start, goal):
+    pq = [(H[start], 0, start, [start])]     # (f, g, node, path)
+    seen = set()
+    while pq:
+        f, g, node, path = heapq.heappop(pq)      # smallest f = g + h
+        if node == goal:
+            return path, g
+        if node in seen: continue
+        seen.add(node)
+        for nxt, w in G[node]:
+            g2 = g + w
+            heapq.heappush(pq, (g2 + H[nxt], g2, nxt, path + [nxt]))
+
+print(astar('A', 'G'))
+
+
+
+
+
+# Experiment 3: Bayesian Network - Probabilistic Inference by Enumeration
+
+from itertools import product
+
+P = {'S': 0.3,                               # P(Smoking=True)
+     'C': {True: 0.2, False: 0.05},          # P(Cancer=True | Smoking)
+     'K': {True: 0.8, False: 0.1}}           # P(Cough=True  | Cancer)
+
+def joint(s, c, k):                          # CHAIN RULE: P(S) * P(C|S) * P(K|C)
+    ps = P['S'] if s else 1 - P['S']
+    pc = P['C'][s] if c else 1 - P['C'][s]
+    pk = P['K'][c] if k else 1 - P['K'][c]
+    return ps * pc * pk
+
+def query(var, ev={}):                       # P(var=True | evidence)
+    num = den = 0
+    for s, c, k in product([True, False], repeat=3):   # all 8 combinations
+        a = {'S': s, 'C': c, 'K': k}
+        if all(a[x] == v for x, v in ev.items()):      # matches evidence?
+            p = joint(s, c, k)
+            den += p                                   # P(evidence)
+            if a[var]: num += p                        # P(var=True, evidence)
+    return num / den                                   # Bayes: divide
+
+print("Causal      P(Cough | Smoking)        =", round(query('K', {'S': True}), 4))
+print("Diagnostic  P(Cancer | Cough)         =", round(query('C', {'K': True}), 4))
+print("Diagnostic  P(Smoking | Cough)        =", round(query('S', {'K': True}), 4))
+print("Mixed       P(Cancer | Cough, Smoking)=", round(query('C', {'K': True, 'S': True}), 4))
+print("Prior       P(Cancer)                 =", round(query('C'), 4))
+
+
+
+
+
+# Experiment 4: PEAS and Agent Architecture (Self-Driving Car)
+
+# ---------- 1. PEAS ----------
+P = "Safety, time efficiency, passenger comfort"
+E = "Urban roads, traffic, pedestrians"
+A = "Steering, brakes, accelerator"
+S = "Camera, LIDAR, radar, GPS"
+
+# ---------- 2. Environment characteristics ----------
+obs = "Partial"        # Full / Partial
+det = "Stochastic"     # Deterministic / Stochastic
+epi = "Sequential"     # Episodic / Sequential
+dyn = "Dynamic"        # Static / Dynamic
+spc = "Continuous"     # Discrete / Continuous
+agt = "Single"         # Single / Multi
+kno = "Known"          # Known / Unknown
+
+# ---------- 3. Choose agent architecture ----------
+if kno == "Unknown":
+    agent = "Learning Agent"
+elif obs == "Partial" and det == "Stochastic" and dyn == "Dynamic":
+    agent = "Learning Agent"
+elif obs == "Partial":
+    agent = "Model-Based Reflex Agent"
+elif epi == "Sequential":
+    agent = "Goal-Based Agent"
+else:
+    agent = "Simple Reflex Agent"
+
+# ---------- 4. Output ----------
+print("PEAS ->", P, "|", E, "|", A, "|", S)
+print("Environment ->", obs, det, epi, dyn, spc, agt, kno)
+print("Recommended agent:", agent)
+
+
+
+
+
+# Experiment 5: Forward and Backward Chaining
+
+# Rules: (set of premises) -> conclusion
+rules = [({'cough','fever','fatigue'}, 'flu'),
+         ({'flu'}, 'rest_and_fluids'),
+         ({'cough','smoking'}, 'bronchitis'),
+         ({'bronchitis'}, 'antibiotics')]
+facts = {'cough','fever','fatigue','smoking'}
+
+def forward(facts):
+    facts = set(facts)
+    changed = True
+    while changed:                                     # repeat until nothing new
+        changed = False
+        for prem, concl in rules:
+            if prem <= facts and concl not in facts:   # all premises known?
+                facts.add(concl); changed = True
+                print(f"{sorted(prem)} -> {concl}")
+    return facts
+
+def backward(goal, facts):
+    if goal in facts: return True                      # already a fact
+    for prem, concl in rules:
+        if concl == goal and all(backward(p, facts) for p in prem):
+            return True                                # all sub-goals proved
+    return False
+
+print("FORWARD:"); print(sorted(forward(facts)))
+print("BACKWARD flu?          ", backward('flu', facts))
+print("BACKWARD antibiotics?  ", backward('antibiotics', facts))
+print("BACKWARD lung_cancer?  ", backward('lung_cancer', facts))
+
+
+
+
+
+# Experiment 6: Rule-Based Expert System (Medical Diagnosis with Priority and Explanation)
+
+# Rule = (priority, premises, conclusion)
+rules = [(3, {'cough','fever','fatigue'}, 'flu'),
+         (5, {'cough','chest_pain','smoking'}, 'lung_cancer'),
+         (2, {'flu'}, 'rest_and_fluids'),
+         (4, {'lung_cancer'}, 'oncology_consult')]
+wm = {'cough','fever','fatigue','chest_pain','smoking'}   # working memory
+why = {}                                                  # explanation
+
+while True:
+    ready = [r for r in rules if r[1] <= wm and r[2] not in wm]   # conflict set
+    if not ready: break
+    p, prem, concl = max(ready, key=lambda r: r[0])               # highest priority fires
+    wm.add(concl); why[concl] = prem
+    print(f"FIRE (priority {p}): IF {sorted(prem)} THEN {concl}")
+
+print("\nConclusions:", sorted(wm - {'cough','fever','fatigue','chest_pain','smoking'}))
+for c, pr in why.items(): print(f"Why {c}? because {sorted(pr)}")
+
+
+
+
+
+# Experiment 7: NLP with Hugging Face Pipelines
+
+from transformers import pipeline
+
+sent = pipeline("sentiment-analysis", model="distilbert-base-uncased-finetuned-sst-2-english")
+gen  = pipeline("text-generation", model="gpt2")
+zs   = pipeline("zero-shot-classification", model="facebook/bart-large-mnli")
+ner  = pipeline("ner", model="dslim/bert-base-NER", aggregation_strategy="simple")
+
+print(sent("This product is absolutely amazing!"))
+
+print(gen("The future of artificial intelligence is",
+          max_new_tokens=30, do_sample=True, temperature=0.7)[0]['generated_text'])
+
+r = zs("The new iPhone has incredible camera quality",
+       candidate_labels=["technology", "politics", "sports", "business"])
+print(r['labels'][0], round(r['scores'][0], 3))
+
+for e in ner("Apple Inc. is headquartered in Cupertino, California."):
+    print(e['word'], e['entity_group'], round(e['score'], 3))
+
+
+
+
+
+# Experiment 8: AI Case Study - Smart City Traffic Prediction
+
+import numpy as np, pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+np.random.seed(42)
+rows = []
+for day in range(30):
+    for hour in range(24):
+        wk = day % 7 >= 5
+        peak = 1 if hour in (8,9,17,18) else 0
+        vol = 100 + 150*peak - 40*wk + np.random.normal(0, 10)   # synthetic traffic
+        rows.append([hour, day % 7, int(wk), vol])
+df = pd.DataFrame(rows, columns=['hour','dow','weekend','volume'])
+df['hs'], df['hc'] = np.sin(2*np.pi*df.hour/24), np.cos(2*np.pi*df.hour/24)
+
+X, y = df.drop(columns='volume'), df['volume']
+Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.2, random_state=42)
+m = RandomForestRegressor(n_estimators=100, random_state=42).fit(Xtr, ytr)
+p = m.predict(Xte)
+print("MAE :", round(mean_absolute_error(yte, p), 2))
+print("RMSE:", round(mean_squared_error(yte, p) ** 0.5, 2))
+print("R2  :", round(r2_score(yte, p), 3))
+
+for h in (3, 8, 18):                                  # predict future hours
+    t = pd.DataFrame([[h, 2, 0, np.sin(2*np.pi*h/24), np.cos(2*np.pi*h/24)]], columns=X.columns)
+    v = m.predict(t)[0]
+    print(f"{h:02d}:00 -> {v:.0f} vehicles ->", "HIGH congestion" if v > 200 else "LOW/MEDIUM")
